@@ -1,65 +1,111 @@
-import Image from "next/image";
+import { ContactSection } from '@/components/sections/ContactSection';
+import { ExperienceSection } from '@/components/sections/ExperienceSection';
+import { HeroSection } from '@/components/sections/HeroSection';
+import { MarqueeSection } from '@/components/sections/MarqueeSection';
+import { ProjectsSection } from '@/components/sections/ProjectsSection';
+import { SkillsSection } from '@/components/sections/SkillsSection';
+import { StatsBar } from '@/components/sections/StatsBar';
+import { Footer } from '@/components/layout/Footer';
+import { Navbar } from '@/components/layout/Navbar';
+import { CustomCursor } from '@/components/ui/CustomCursor';
+import { RevealOnScroll } from '@/components/ui/RevealOnScroll';
+import {
+  contact,
+  experiences,
+  heroData,
+  marqueeItems,
+  navLinks,
+  projects,
+  skillCategories,
+  stats,
+} from '@/data/portfolio';
 
-export default function Home() {
+import { supabase } from '@/lib/supabase';
+
+export default async function Home() {
+  // Fetch all data from Supabase in parallel
+  const [
+    { data: supabaseProjects },
+    { data: supabaseSkills },
+    { data: supabaseProfile },
+  ] = await Promise.all([
+    supabase.from('projects').select('*').order('created_at', { ascending: false }),
+    supabase.from('skills').select('*').order('category', { ascending: true }).order('display_order', { ascending: true }),
+    supabase.from('profile').select('*').single(),
+  ]);
+
+  // Map Projects
+  const displayProjects = supabaseProjects && supabaseProjects.length > 0
+    ? supabaseProjects
+    : projects;
+
+  // Map Skills into categories
+  const categoryIcons: Record<string, string> = {
+    'Frontend': '⚡',
+    'Backend': '🛠',
+    'Cloud & Deploy': '☁️',
+    'Bahasa & Tools': '🔧',
+  };
+
+  const displaySkills = supabaseSkills && supabaseSkills.length > 0
+    ? Object.entries(
+      supabaseSkills.reduce((acc: Record<string, any[]>, skill) => {
+        if (!acc[skill.category]) acc[skill.category] = [];
+        acc[skill.category].push({ name: skill.name, highlight: skill.highlight });
+        return acc;
+      }, {})
+    ).map(([category, skills]) => ({
+      title: category,
+      icon: categoryIcons[category] || '⚡',
+      skills,
+    }))
+    : skillCategories;
+
+  // Map Profile data
+  const displayHero = supabaseProfile
+    ? {
+      ...heroData,
+      badge: supabaseProfile.hero_badge || heroData.badge,
+      headingLine1: supabaseProfile.hero_heading_line1 || heroData.headingLine1,
+      headingLine2: supabaseProfile.hero_heading_line2 || heroData.headingLine2,
+      description: supabaseProfile.description || heroData.description,
+    }
+    : heroData;
+
+  const displayContact = supabaseProfile
+    ? {
+      ...contact,
+      email: supabaseProfile.email || contact.email,
+      links: supabaseProfile.social_links && supabaseProfile.social_links.length > 0
+        ? supabaseProfile.social_links
+          .filter((l: any) => l.enabled)
+          .map((l: any) => ({ label: l.platform, href: l.url }))
+        : contact.links,
+    }
+    : contact;
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <>
+      <CustomCursor />
+      <RevealOnScroll />
+
+      <Navbar links={navLinks} />
+      <main>
+        <HeroSection data={displayHero} />
+        <StatsBar stats={stats} />
+        <MarqueeSection items={marqueeItems} />
+        <SkillsSection categories={displaySkills} />
+        <ProjectsSection projects={displayProjects} />
+        <ExperienceSection items={experiences} />
+        <ContactSection
+          titleLine1={displayContact.titleLine1 || 'Mari'}
+          titleLine2={displayContact.titleLine2 || 'Berkolaborasi'}
+          email={displayContact.email}
+          links={displayContact.links}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
       </main>
-    </div>
+
+      <Footer />
+    </>
   );
 }
